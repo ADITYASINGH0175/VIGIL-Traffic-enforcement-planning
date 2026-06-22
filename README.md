@@ -2,6 +2,8 @@
 
 **Flipkart Gridlock 2.0 Challenge Submission**
 
+🚀 **[Live Demo](https://vigil-traffic-enforcement-planning.streamlit.app/)** | 📖 [Documentation](#documentation) | 🐛 [Report Issues](https://github.com/ADITYASINGH0175/VIGIL-Traffic-enforcement-planning/issues)
+
 [![Python 3.9+](https://img.shields.io/badge/Python-3.9%2B-blue)](https://www.python.org/)
 [![Streamlit](https://img.shields.io/badge/Streamlit-1.18%2B-red)](https://streamlit.io/)
 [![LightGBM](https://img.shields.io/badge/LightGBM-3.3%2B-brightgreen)](https://lightgbm.readthedocs.io/)
