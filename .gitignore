@@ -8,8 +8,7 @@ __pycache__/
 .ipynb_checkpoints/
 *.ipynb
 
-# Artifacts and data
-artifacts/
+# Data only (keep artifacts for deployment)
 data/
 
 # OS files
@@ -18,3 +17,4 @@ Thumbs.db
 
 # IDEs
 .vscode/
+
