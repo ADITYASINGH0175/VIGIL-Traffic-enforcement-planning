@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Jupyter
+.ipynb_checkpoints/
+*.ipynb
+
+# Artifacts and data
+artifacts/
+data/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDEs
+.vscode/
