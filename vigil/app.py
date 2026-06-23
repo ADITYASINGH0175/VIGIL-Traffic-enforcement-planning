@@ -15,7 +15,6 @@ import pandas as pd
 import streamlit as st
 import lightgbm as lgb
 import plotly.graph_objects as go
-import streamlit.components.v1 as _c
 import html as _html
 
 from vigil.cpi import compute_cpi, PEAK_HOURS, NIGHT_HOURS
@@ -34,7 +33,7 @@ IFRAME_BASE = (
 )
 
 def safe_html(markup: str, height: int) -> None:
-    _c.html(IFRAME_BASE + markup, height=height, scrolling=False)
+    st.html(IFRAME_BASE + markup)
 
 def cpi_color(v: float) -> str:
     if v >= 67: return "#EF4444"
@@ -395,7 +394,7 @@ with col_rank:
 with col_map:
     map_df = board.dropna(subset=["lat","lon"])
     if not map_df.empty:
-        fig_map = go.Figure(go.Scattermapbox(
+        fig_map = go.Figure(go.Scattermap(
             lat=map_df["lat"], lon=map_df["lon"], mode="markers",
             marker=dict(
                 size=(map_df["predicted_violations"].clip(lower=1)**0.5)*5+9,
@@ -414,13 +413,13 @@ with col_map:
             hoverinfo="text",
         ))
         fig_map.update_layout(
-            mapbox=dict(style="carto-darkmatter",
+            map=dict(style="carto-darkmatter",
                         center=dict(lat=map_df["lat"].mean(), lon=map_df["lon"].mean()),
                         zoom=10.5),
             margin=dict(l=0,r=0,t=0,b=0), height=len(dispatched)*70+10,
             paper_bgcolor="rgba(0,0,0,0)",
         )
-        st.plotly_chart(fig_map, use_container_width=True, config={"displayModeBar":False})
+        st.plotly_chart(fig_map, width='stretch', config={"displayModeBar":False})
     else:
         st.info("No coordinates available.")
 
@@ -465,7 +464,7 @@ with col_shift:
                    gridcolor="rgba(255,255,255,0.04)", showline=False),
         showlegend=False, bargap=0.15,
     )
-    st.plotly_chart(fig_tl, use_container_width=True, config={"displayModeBar":False})
+    st.plotly_chart(fig_tl, width='stretch', config={"displayModeBar":False})
     st.caption("🔴 Peak  ·  🟣 Night  ·  🔵 Off-peak")
 
     def shift_brief(share, peak_h, officers):
@@ -529,7 +528,7 @@ with col_xai:
         legend=dict(font=dict(color="rgba(238,238,238,0.65)",size=10),
                     bgcolor="rgba(0,0,0,0)", orientation="v", x=1.0, y=0.5),
     )
-    st.plotly_chart(fig_d, use_container_width=True, config={"displayModeBar":False})
+    st.plotly_chart(fig_d, width='stretch', config={"displayModeBar":False})
 
     factors = [
         ("Temporal Risk",      0.85 if target_hour in PEAK_HOURS else 0.4),
@@ -621,7 +620,7 @@ with col_radar:
                     bordercolor="rgba(255,255,255,0.08)", borderwidth=1,
                     x=0.5, xanchor="center", y=-0.08, orientation="h"),
     )
-    st.plotly_chart(fig_radar, use_container_width=True, config={"displayModeBar":False})
+    st.plotly_chart(fig_radar, width='stretch', config={"displayModeBar":False})
 
     delta_html = '<div style="display:flex;gap:8px;margin-top:2px;">'
     for dim_clean, va, vb in zip(
