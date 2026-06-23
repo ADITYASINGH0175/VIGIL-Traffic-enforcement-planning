@@ -3,24 +3,21 @@ vigil_app.py — VIGIL · Bengaluru Traffic Enforcement Planning
 Run: streamlit run vigil_app.py
 """
 import json
-import sys
 from pathlib import Path
 from datetime import date, timedelta
-
-# Add parent directory to path so vigil package can be imported
-sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import numpy as np
 import pandas as pd
 import streamlit as st
 import lightgbm as lgb
 import plotly.graph_objects as go
+import streamlit.components.v1 as _c
 import html as _html
 
-from vigil.cpi import compute_cpi, PEAK_HOURS, NIGHT_HOURS
-from vigil.dispatch import assign_fleet, HEAVY_FOOTPRINT_THRESHOLD
+from cpi import compute_cpi, PEAK_HOURS, NIGHT_HOURS
+from dispatch import assign_fleet, HEAVY_FOOTPRINT_THRESHOLD
 
-ARTIFACT_DIR = Path(__file__).resolve().parents[1] / "artifacts"
+ARTIFACT_DIR = Path(__file__).parent / "artifacts"
 DOW_NAMES    = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"]
 DOW_SHORT    = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"]
 
@@ -33,7 +30,7 @@ IFRAME_BASE = (
 )
 
 def safe_html(markup: str, height: int) -> None:
-    st.html(IFRAME_BASE + markup)
+    _c.html(IFRAME_BASE + markup, height=height, scrolling=False)
 
 def cpi_color(v: float) -> str:
     if v >= 67: return "#EF4444"
@@ -232,53 +229,26 @@ _HOUR_MULT = {
 def _temporal_multiplier(h: int) -> float:
     return _HOUR_MULT.get(h, 0.5)
 
-def _peak_hour_for_junction(cpi: float, is_peak_window: bool) -> int:
-    """Return the single hour that best represents this junction's risk peak."""
-    if cpi >= 67:
-        pool = PEAK_HOURS          # Critical → enforce during traffic peaks
-    elif cpi >= 50:
-        pool = list(range(8, 20))  # Elevated → broad daytime
-    else:
-        pool = list(range(6, 22))  # Low → anywhere in operational hours
-    # Shift the peak hour based on whether target_hour is itself a peak
-    # so that changing the sidebar hour actually changes which pool dominates
-    candidates = [h for h in pool if abs(h - target_hour) <= 4] or pool
-    return max(candidates, key=_temporal_multiplier)
-
-# Distribute each junction's predicted violations into the shift it peaks in
-morning_vol   = 0.0
-afternoon_vol = 0.0
-night_vol     = 0.0
-
-for _, row in board.iterrows():
-    peak_h = _peak_hour_for_junction(float(row["cpi_score"]),
-                                     target_hour in PEAK_HOURS)
-    vol    = float(row["predicted_violations"])
-    if 6 <= peak_h < 14:
-        morning_vol   += vol
-    elif 14 <= peak_h < 22:
-        afternoon_vol += vol
-    else:
-        night_vol     += vol
-
-# Fallback: if all end up in one bucket (e.g. only 1 junction), use curve
-if morning_vol == 0 and afternoon_vol == 0 and night_vol == 0:
-    base = float(board["predicted_violations"].sum()) if len(board) > 0 else 1.0
-    tot  = sum(_temporal_multiplier(h) for h in range(24))
-    morning_vol   = sum(_temporal_multiplier(h)/tot * base * 24 for h in range(6,14))
-    afternoon_vol = sum(_temporal_multiplier(h)/tot * base * 24 for h in range(14,22))
-    night_vol     = sum(_temporal_multiplier(h)/tot * base * 24
-                        for h in list(range(22,24))+list(range(0,6)))
-
-total_day_vol = morning_vol + afternoon_vol + night_vol or 1.0
-
-# Hourly profile for the bar chart — scale curve to total board volume
-_base_vol  = float(board["predicted_violations"].sum()) if len(board) > 0 else 1.0
+# ── Hourly profile scaled to board volume (used by bar chart) ──────────────
+_base_vol   = float(board["predicted_violations"].sum()) if len(board) > 0 else 1.0
 _total_mult = sum(_temporal_multiplier(h) for h in range(24)) or 1.0
 shift_profile = {
     h: (_temporal_multiplier(h) / _total_mult) * _base_vol * 24
     for h in range(24)
 }
+
+# ── Shift volumes: integrate the temporal curve over each shift window ─────
+# This gives stable, always-distinct splits regardless of target_hour.
+# The selected hour is used only by the bar chart annotation, not the split.
+_morning_mult   = sum(_temporal_multiplier(h) for h in range(6, 14))
+_afternoon_mult = sum(_temporal_multiplier(h) for h in range(14, 22))
+_night_mult     = sum(_temporal_multiplier(h) for h in list(range(22,24))+list(range(0,6)))
+_shift_total    = _morning_mult + _afternoon_mult + _night_mult or 1.0
+
+morning_vol   = (_morning_mult   / _shift_total) * _base_vol * 24
+afternoon_vol = (_afternoon_mult / _shift_total) * _base_vol * 24
+night_vol     = (_night_mult     / _shift_total) * _base_vol * 24
+total_day_vol = morning_vol + afternoon_vol + night_vol or 1.0
 
 def shift_officers(vol):
     share = vol / total_day_vol
@@ -394,7 +364,7 @@ with col_rank:
 with col_map:
     map_df = board.dropna(subset=["lat","lon"])
     if not map_df.empty:
-        fig_map = go.Figure(go.Scattermap(
+        fig_map = go.Figure(go.Scattermapbox(
             lat=map_df["lat"], lon=map_df["lon"], mode="markers",
             marker=dict(
                 size=(map_df["predicted_violations"].clip(lower=1)**0.5)*5+9,
@@ -413,13 +383,13 @@ with col_map:
             hoverinfo="text",
         ))
         fig_map.update_layout(
-            map=dict(style="carto-darkmatter",
+            mapbox=dict(style="carto-darkmatter",
                         center=dict(lat=map_df["lat"].mean(), lon=map_df["lon"].mean()),
                         zoom=10.5),
             margin=dict(l=0,r=0,t=0,b=0), height=len(dispatched)*70+10,
             paper_bgcolor="rgba(0,0,0,0)",
         )
-        st.plotly_chart(fig_map, width='stretch', config={"displayModeBar":False})
+        st.plotly_chart(fig_map, use_container_width=True, config={"displayModeBar":False})
     else:
         st.info("No coordinates available.")
 
@@ -464,7 +434,7 @@ with col_shift:
                    gridcolor="rgba(255,255,255,0.04)", showline=False),
         showlegend=False, bargap=0.15,
     )
-    st.plotly_chart(fig_tl, width='stretch', config={"displayModeBar":False})
+    st.plotly_chart(fig_tl, use_container_width=True, config={"displayModeBar":False})
     st.caption("🔴 Peak  ·  🟣 Night  ·  🔵 Off-peak")
 
     def shift_brief(share, peak_h, officers):
@@ -528,7 +498,7 @@ with col_xai:
         legend=dict(font=dict(color="rgba(238,238,238,0.65)",size=10),
                     bgcolor="rgba(0,0,0,0)", orientation="v", x=1.0, y=0.5),
     )
-    st.plotly_chart(fig_d, width='stretch', config={"displayModeBar":False})
+    st.plotly_chart(fig_d, use_container_width=True, config={"displayModeBar":False})
 
     factors = [
         ("Temporal Risk",      0.85 if target_hour in PEAK_HOURS else 0.4),
@@ -620,7 +590,7 @@ with col_radar:
                     bordercolor="rgba(255,255,255,0.08)", borderwidth=1,
                     x=0.5, xanchor="center", y=-0.08, orientation="h"),
     )
-    st.plotly_chart(fig_radar, width='stretch', config={"displayModeBar":False})
+    st.plotly_chart(fig_radar, use_container_width=True, config={"displayModeBar":False})
 
     delta_html = '<div style="display:flex;gap:8px;margin-top:2px;">'
     for dim_clean, va, vb in zip(
