@@ -55,8 +55,10 @@ st.markdown("""
       --txt:#EEEEEE;--muted:rgba(238,238,238,0.5);--sub:rgba(238,238,238,0.7);}
 html,body,[class*="css"]{font-family:'Inter',sans-serif;color:var(--txt);}
 .stApp{background:var(--bg);}
-header[data-testid="stHeader"],#MainMenu,footer{display:none!important;visibility:hidden;}
-.block-container{padding-top:1.2rem!important;max-width:1380px;}
+#MainMenu{display:none!important;}
+footer{display:none!important;}
+header[data-testid="stHeader"]{background:transparent!important;height:0!important;min-height:0!important;}
+button[data-testid="collapsedControl"]{display:flex!important;visibility:visible!important;}.block-container{padding-top:1.2rem!important;max-width:1380px;}
 section[data-testid="stSidebar"]{background:#1A1F27!important;border-right:1px solid var(--border)!important;}
 section[data-testid="stSidebar"] .block-container{padding-top:1.2rem;}
 hr{border-color:var(--border)!important;}
